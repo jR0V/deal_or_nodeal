@@ -1149,6 +1149,14 @@
         if (e.key === 'Escape' && customModal.classList.contains('open')) {
           closeModal();
         }
+        if (
+          e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey ||
+          !/^[0-9]$/.test(e.key) || customModal.classList.contains('open') ||
+          (e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])'))
+        ) return;
+
+        offerInput.focus();
+        offerInput.setSelectionRange(offerInput.value.length, offerInput.value.length);
       });
 
       resetBtn.addEventListener('click', resetBoard);
