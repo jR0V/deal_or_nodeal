@@ -820,6 +820,9 @@
 
       // Web Audio API Synthesizer
       let audioCtx = null;
+      let musicGain = null;
+      let musicTimer = null;
+      let musicStep = 0;
 
       function getAudioContext() {
         if (!state.soundEnabled) return null;
@@ -831,6 +834,79 @@
           audioCtx.resume().catch(() => {});
         }
         return audioCtx;
+      }
+
+      function getMusicGain(ctx) {
+        if (!musicGain) {
+          musicGain = ctx.createGain();
+          musicGain.gain.setValueAtTime(0.035, ctx.currentTime);
+          musicGain.connect(ctx.destination);
+        }
+        return musicGain;
+      }
+
+      function scheduleBackgroundNote() {
+        if (!state.soundEnabled) return;
+        const ctx = getAudioContext();
+        if (!ctx) return;
+
+        const now = ctx.currentTime;
+        const bassNotes = [65.41, 65.41, 73.42, 87.31];
+        const melodyNotes = [261.63, 293.66, 329.63, 392.0, 349.23, 329.63, 293.66, 246.94];
+        const bass = bassNotes[Math.floor(musicStep / 4) % bassNotes.length];
+
+        if (musicStep % 2 === 0) {
+          const bassOsc = ctx.createOscillator();
+          const bassEnvelope = ctx.createGain();
+          bassOsc.type = 'triangle';
+          bassOsc.frequency.setValueAtTime(bass, now);
+          bassEnvelope.gain.setValueAtTime(0.08, now);
+          bassEnvelope.gain.exponentialRampToValueAtTime(0.001, now + 0.8);
+          bassOsc.connect(bassEnvelope).connect(getMusicGain(ctx));
+          bassOsc.start(now);
+          bassOsc.stop(now + 0.82);
+        }
+
+        if (musicStep % 2 === 1) {
+          const melodyOsc = ctx.createOscillator();
+          const melodyEnvelope = ctx.createGain();
+          const filter = ctx.createBiquadFilter();
+          const melody = melodyNotes[(musicStep - 1) % melodyNotes.length];
+          melodyOsc.type = 'sine';
+          melodyOsc.frequency.setValueAtTime(melody, now);
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(1400, now);
+          melodyEnvelope.gain.setValueAtTime(0.055, now);
+          melodyEnvelope.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+          melodyOsc.connect(filter).connect(melodyEnvelope).connect(getMusicGain(ctx));
+          melodyOsc.start(now);
+          melodyOsc.stop(now + 0.4);
+        }
+
+        musicStep = (musicStep + 1) % 16;
+      }
+
+      function startBackgroundMusic() {
+        if (!state.soundEnabled || musicTimer) return;
+        const ctx = getAudioContext();
+        if (!ctx) return;
+
+        const gain = getMusicGain(ctx);
+        gain.gain.cancelScheduledValues(ctx.currentTime);
+        gain.gain.setTargetAtTime(0.035, ctx.currentTime, 0.08);
+        scheduleBackgroundNote();
+        musicTimer = window.setInterval(scheduleBackgroundNote, 420);
+      }
+
+      function stopBackgroundMusic() {
+        if (musicTimer) {
+          window.clearInterval(musicTimer);
+          musicTimer = null;
+        }
+        if (musicGain && audioCtx) {
+          musicGain.gain.cancelScheduledValues(audioCtx.currentTime);
+          musicGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.04);
+        }
       }
 
       function playPrizeSound(prizeIndex) {
@@ -1108,8 +1184,16 @@
         state.soundEnabled = !state.soundEnabled;
         updateSoundButtonUI();
         saveConfig();
-        if (state.soundEnabled) playResetSound();
+        if (state.soundEnabled) {
+          playResetSound();
+          startBackgroundMusic();
+        } else {
+          stopBackgroundMusic();
+        }
       });
+
+      document.addEventListener('pointerdown', startBackgroundMusic, { once: true });
+      document.addEventListener('keydown', startBackgroundMusic, { once: true });
 
       restoreDefaultsBtn.addEventListener('click', () => {
         state.prizes = [...DEFAULT_PRIZES];
