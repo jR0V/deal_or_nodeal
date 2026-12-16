@@ -123,15 +123,18 @@
     /* Top Bar */
     .top-bar {
       position: relative;
-      display: flex;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      column-gap: 16px;
       align-items: center;
-      justify-content: center;
       min-height: 96px;
       padding-top: 4px;
     }
 
     /* Title Banner: OVPRIE DEAL OR NO DEAL (Kapamilya Deal or No Deal Lockup) */
     .title-banner {
+      grid-column: 2;
+      grid-row: 1;
       display: inline-flex;
       flex-direction: column;
       align-items: flex-start;
@@ -224,12 +227,14 @@
 
     /* Top-Right Controls */
     .top-controls {
-      position: absolute;
-      right: 0;
-      top: 50%;
-      transform: translateY(-50%);
+      grid-column: 3;
+      grid-row: 1;
+      justify-self: end;
       display: flex;
       align-items: center;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      max-width: 100%;
       gap: 8px;
     }
 
@@ -627,14 +632,12 @@
     /* Responsive Breakpoints */
     @media (max-width: 1080px) {
       .top-bar {
+        display: flex;
         flex-direction: column;
         gap: 12px;
       }
 
       .top-controls {
-        position: static;
-        transform: none;
-        flex-wrap: wrap;
         justify-content: center;
       }
 
